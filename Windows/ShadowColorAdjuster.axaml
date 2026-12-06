@@ -4,8 +4,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:userControls="clr-namespace:ShadowColorizer.UserControls"
         mc:Ignorable="d"
-        d:DesignWidth="1120" d:DesignHeight="805"
-        Width="1120" Height="805"
+        d:DesignWidth="1120"
+        Width="1120" SizeToContent="Height"
         x:Class="ShadowColorizer.Windows.ShadowColorAdjuster"
         Title="Shadow Color Adjuster 2026.12.05"
         CanResize="False">
@@ -20,15 +20,20 @@
         </Menu>
         <Grid RowDefinitions="Auto, *">
             <Grid Grid.Row="0" ColumnDefinitions="25*, 75*" Margin="10">
-                <Grid Grid.Column="0" RowDefinitions="Auto" Margin="0,0,10,0">
-                    <Image Grid.Row="0" Name="PreviewImage"/>
-                </Grid>
-                <Grid Grid.Column="1" RowDefinitions="*, *, *, *">
-                    <userControls:ColorPicker Width="820" Height="170" Name="MainColorPicker" Grid.Row="0" Margin="0,0,0,5"/>
-                    <userControls:ColorPicker Width="820" Height="170" Name="AccentColorPicker" Grid.Row="1" Margin="0,5,0,5"/>
-                    <userControls:ColorPicker Width="820" Height="170" Name="JumpAuraColorPicker" Grid.Row="2" Margin="0,5,0,5"/>
-                    <userControls:ColorPicker Width="820" Height="170" Name="TrailAuraColorPicker" Grid.Row="3" Margin="0,5,0,0"/>
-                </Grid>
+                <StackPanel Grid.Column="0" Margin="0,0,10,0" Spacing="6">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                        <ToggleButton MinWidth="70" HorizontalContentAlignment="Center" IsChecked="True" Name="BodyPreviewButton">Body</ToggleButton>
+                        <ToggleButton MinWidth="70" HorizontalContentAlignment="Center" Name="AuraPreviewButton">Aura</ToggleButton>
+                    </StackPanel>
+                    <Image Name="PreviewImage"/>
+                    <Image IsVisible="False" Name="AuraPreviewImage"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="10">
+                    <userControls:ColorPicker Name="MainColorPicker"/>
+                    <userControls:ColorPicker Name="AccentColorPicker"/>
+                    <userControls:ColorPicker Name="JumpAuraColorPicker"/>
+                    <userControls:ColorPicker Name="TrailAuraColorPicker"/>
+                </StackPanel>
             </Grid>
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Stretch" Margin="10,0,0,10" Spacing="5">
                 <Button HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Name="ExportDolphinButton">

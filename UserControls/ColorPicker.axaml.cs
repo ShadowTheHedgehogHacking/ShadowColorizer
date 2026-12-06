@@ -30,14 +30,17 @@ public partial class ColorPicker : UserControl
         NumSliderH.TextLabel.Text = "H";
         NumSliderH.SliderValue.Maximum = 360;
         NumSliderH.NumericUpDownValue.Maximum = 360;
+        NumSliderH.NumericUpDownValue.FormatString = "0.#";
         NumSliderS.TextLabel.Text = "S";
         NumSliderS.SliderValue.Maximum = 1;
         NumSliderS.NumericUpDownValue.Maximum = 1;
         NumSliderS.NumericUpDownValue.Increment = (decimal)0.05;
+        NumSliderS.NumericUpDownValue.FormatString = "0.00";
         NumSliderV.TextLabel.Text = "V";
         NumSliderV.SliderValue.Maximum = 1;
         NumSliderV.NumericUpDownValue.Maximum = 1;
         NumSliderV.NumericUpDownValue.Increment = (decimal)0.05;
+        NumSliderV.NumericUpDownValue.FormatString = "0.00";
         SetRGBColor(Colors.White);
         UpdateColorHexString();
         
@@ -95,6 +98,13 @@ public partial class ColorPicker : UserControl
 
     public EventHandler ColorChanged { get; set; }
 
+    public void SetInputsEnabled(bool enabled)
+    {
+        SwatchColumn.IsEnabled = enabled;
+        RgbColumn.IsEnabled = enabled;
+        HsvColumn.IsEnabled = enabled;
+    }
+
     private void UpdateColorHexString()
     {
         var r = (PickedColor.Background as SolidColorBrush).Color.R.ToString("X2");
@@ -105,16 +115,38 @@ public partial class ColorPicker : UserControl
 
     private void AttemptHexColorChange()
     {
-        var colorString = PickedColorHexString.Text;
-        if (colorString != null && colorString.Length == 6 && System.Text.RegularExpressions.Regex.IsMatch(colorString, @"^[0-9A-Fa-f]{6}$"))
-        {
-            //Color string is expected to be in RGB format
-            byte r = Convert.ToByte(colorString.Substring(0, 2),  16);
-            byte g = Convert.ToByte(colorString.Substring(2, 2), 16);
-            byte b = Convert.ToByte(colorString.Substring(4, 2), 16);
+        TrySetHexColor(PickedColorHexString.Text);
+    }
 
-            SetRGBColor(Color.FromRgb(r, g, b));
+    public bool TrySetHexColor(string? colorString)
+    {
+        if (colorString == null)
+        {
+            return false;
         }
+
+        colorString = colorString.Trim();
+        if (colorString.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            colorString = colorString[2..];
+        }
+        colorString = colorString.TrimStart('#');
+
+        if (colorString.Length != 6 || !System.Text.RegularExpressions.Regex.IsMatch(colorString, @"^[0-9A-Fa-f]{6}$"))
+        {
+            return false;
+        }
+
+        var color = Color.FromRgb(
+            Convert.ToByte(colorString.Substring(0, 2), 16),
+            Convert.ToByte(colorString.Substring(2, 2), 16),
+            Convert.ToByte(colorString.Substring(4, 2), 16));
+
+        if (color != GetColor)
+        {
+            SetRGBColor(color);
+        }
+        return true;
     }
 
     public void SetRGBColor(Color fromRgb)

@@ -3,30 +3,29 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:userControls="clr-namespace:ShadowColorizer.UserControls"
-             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="150"
-             Width="900" Height="150"
+             mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="108"
              x:Class="ShadowColorizer.UserControls.ColorPicker">
-    <Grid RowDefinitions="Auto,*" ColumnDefinitions="130,*,*">
-        <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Height="20" Name="PickerLabel">Label</TextBlock>
-        <Canvas Grid.Row="1" Grid.Column="0" Width="130" Height="130" VerticalAlignment="Top" Name="PickedColor"></Canvas>
-        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="*,Auto" Margin="10,0,0,0">
-            <Grid Grid.Row="0" RowDefinitions="*,*,*">
-                <userControls:NumericSlider Grid.Row="0" Name="NumSliderR"/>
-                <userControls:NumericSlider Grid.Row="1" Name="NumSliderG"/>
-                <userControls:NumericSlider Grid.Row="2" Name="NumSliderB"/>
-            </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Margin="5,0,5,0" VerticalAlignment="Center">Hex:</TextBlock>
-                <TextBox Grid.Column="1" Height="20" Name="PickedColorHexString"></TextBox>
+    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="130,*,*">
+        <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="16" Margin="0,0,0,2">
+            <TextBlock VerticalAlignment="Center" Name="PickerLabel">Label</TextBlock>
+            <ContentControl VerticalAlignment="Center" Name="HeaderContent"/>
+        </StackPanel>
+        <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="*,Auto" Name="SwatchColumn">
+            <Canvas Grid.Row="0" Name="PickedColor"/>
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,4,0,0">
+                <TextBlock Grid.Column="0" Margin="0,0,5,0" VerticalAlignment="Center">Hex:</TextBlock>
+                <TextBox Grid.Column="1" MinHeight="0" Height="24" Padding="6,2" VerticalContentAlignment="Center" Name="PickedColorHexString"/>
             </Grid>
         </Grid>
-        <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="*,Auto" Margin="10,0,0,0">
-            <Grid Grid.Row="0" RowDefinitions="*, *, *">
-                <userControls:NumericSlider Grid.Row="0" Name="NumSliderH"/>
-                <userControls:NumericSlider Grid.Row="1" Name="NumSliderS"/>
-                <userControls:NumericSlider Grid.Row="2" Name="NumSliderV"/>
-            </Grid>
-            <Panel Grid.Row="1" Height="35"></Panel>
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto" Margin="10,0,0,0" Name="RgbColumn">
+            <userControls:NumericSlider Grid.Row="0" Name="NumSliderR"/>
+            <userControls:NumericSlider Grid.Row="1" Name="NumSliderG"/>
+            <userControls:NumericSlider Grid.Row="2" Name="NumSliderB"/>
+        </Grid>
+        <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" Margin="10,0,0,0" Name="HsvColumn">
+            <userControls:NumericSlider Grid.Row="0" Name="NumSliderH"/>
+            <userControls:NumericSlider Grid.Row="1" Name="NumSliderS"/>
+            <userControls:NumericSlider Grid.Row="2" Name="NumSliderV"/>
         </Grid>
     </Grid>
 </UserControl>

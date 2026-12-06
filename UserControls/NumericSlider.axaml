@@ -2,11 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="410" d:DesignHeight="55"
+             mc:Ignorable="d" d:DesignWidth="410" d:DesignHeight="28"
              x:Class="ShadowColorizer.UserControls.NumericSlider">
-    <Grid ColumnDefinitions="Auto,*,Auto">
+    <UserControl.Resources>
+        <GridLength x:Key="SliderPreContentMargin">0</GridLength>
+        <GridLength x:Key="SliderPostContentMargin">0</GridLength>
+        <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
+    </UserControl.Resources>
+    <Grid ColumnDefinitions="14,*,Auto" Height="28">
         <TextBlock Grid.Column="0" VerticalAlignment="Center" x:Name="TextLabel">A</TextBlock>
-        <Slider Grid.Column="1" Minimum="0" Margin="10,0,20,0" x:Name="SliderValue"/>
-        <NumericUpDown Grid.Column="2" Minimum="0" Width="140" Height="30" x:Name="NumericUpDownValue"/>
+        <Slider Grid.Column="1" Minimum="0" Margin="6,0,12,0" VerticalAlignment="Center" x:Name="SliderValue"/>
+        <NumericUpDown Grid.Column="2" Minimum="0" Width="130" MinHeight="0" Height="24" Padding="6,0" VerticalContentAlignment="Center" x:Name="NumericUpDownValue"/>
     </Grid>
 </UserControl>

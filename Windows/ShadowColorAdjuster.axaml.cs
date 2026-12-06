@@ -26,6 +26,8 @@ public partial class ShadowColorAdjuster : Window
     private ColorPicker trailAuraColorPicker => GetColorPicker("TrailAuraColorPicker");
 
     private const string DefaultModName = "Colorized Shadow";
+
+    private readonly CheckBox syncAuraCheckBox = new() { Content = "Sync Jump/Trail Aura", MinHeight = 0 };
     
     private ColorPicker GetColorPicker(string pickerName)
     {
@@ -45,6 +47,14 @@ public partial class ShadowColorAdjuster : Window
     private byte[]? _previewMainMask;
     private byte[]? _previewAccentMask;
 
+    private bool _auraPreviewAssetsLoaded;
+    private int _auraPreviewWidth, _auraPreviewHeight, _auraPreviewLen;
+    private Vector _auraPreviewDpi;
+    private byte[]? _auraPreviewBase;
+    private byte[]? _auraPreviewMask;
+
+    private bool _autoSwitchPreview;
+
     public ShadowColorAdjuster()
     {
         InitializeComponent();
@@ -55,15 +65,22 @@ public partial class ShadowColorAdjuster : Window
     {
         mainColorPicker.PickerLabel.Text = "Main Color";
         mainColorPicker.SetRGBColor(Color.FromRgb(49,28,16)); //0x311C10
-        mainColorPicker.ColorChanged += (sender, args) => { GeneratePreview(); };
+        mainColorPicker.ColorChanged += (sender, args) => { GeneratePreview(); AutoShowPreview(false); };
         accentColorPicker.PickerLabel.Text = "Accent Color";
         accentColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
-        accentColorPicker.ColorChanged += (sender, args) => { GeneratePreview(); };
+        accentColorPicker.ColorChanged += (sender, args) => { GeneratePreview(); AutoShowPreview(false); };
         jumpAuraColorPicker.PickerLabel.Text = "Jump Aura";
-        jumpAuraColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
+        jumpAuraColorPicker.SetRGBColor(Color.FromRgb(255,128,0)); //0xFF8000
         trailAuraColorPicker.PickerLabel.Text = "Trail Aura";
-        trailAuraColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
+        trailAuraColorPicker.SetRGBColor(Color.FromRgb(127,64,0)); //0x7F4000
+        SetupAuraSync();
+        jumpAuraColorPicker.ColorChanged += (sender, args) => { GenerateAuraPreview(); AutoShowPreview(true); };
+        trailAuraColorPicker.ColorChanged += (sender, args) => { GenerateAuraPreview(); AutoShowPreview(true); };
+        BodyPreviewButton.Click += (sender, args) => { ShowPreview(false); };
+        AuraPreviewButton.Click += (sender, args) => { ShowPreview(true); };
         GeneratePreview();
+        GenerateAuraPreview();
+        _autoSwitchPreview = true;
         OpenMenuItem.Click += OpenButtonOnClick;
         SaveMenuItem.Click += SaveButtonOnClick;
         ExitMenuItem.Click += (sender, args) => { Close(); };
@@ -72,6 +89,30 @@ public partial class ShadowColorAdjuster : Window
         CloseButton.Click += (sender, args) => { Close(); };
     }
     
+    private void SetupAuraSync()
+    {
+        trailAuraColorPicker.HeaderContent.Content = syncAuraCheckBox;
+
+        syncAuraCheckBox.IsCheckedChanged += (sender, args) =>
+        {
+            trailAuraColorPicker.SetInputsEnabled(syncAuraCheckBox.IsChecked != true);
+            SyncTrailAura();
+        };
+        jumpAuraColorPicker.ColorChanged += (sender, args) => { SyncTrailAura(); };
+    }
+
+    // Trails get multiplied by 2
+    private void SyncTrailAura()
+    {
+        if (syncAuraCheckBox.IsChecked != true)
+        {
+            return;
+        }
+
+        var jump = jumpAuraColorPicker.GetColor;
+        trailAuraColorPicker.SetRGBColor(Color.FromRgb((byte)(jump.R / 2), (byte)(jump.G / 2), (byte)(jump.B / 2)));
+    }
+
     private async void OpenButtonOnClick(object? sender, RoutedEventArgs e)
     {
         var filePath = await CommonUtils.SetOpenFilePath("Open Saved Colors", new FilePickerFileType("xShadowColorsFile File")
@@ -84,16 +125,13 @@ public partial class ShadowColorAdjuster : Window
         }
         var newColors = new xShadowColorsFile();
         newColors.LoadSettings(filePath[0]);
-        MainColorPicker.PickedColorHexString.Text = newColors.MainColorHexString;
-        AccentColorPicker.PickedColorHexString.Text = newColors.AccentColorHexString;
-        if (newColors.JumpAuraColorHexString != null)
-        {
-            JumpAuraColorPicker.PickedColorHexString.Text = newColors.JumpAuraColorHexString;
-        }
-        if (newColors.TrailAuraColorHexString != null)
-        {
-            TrailAuraColorPicker.PickedColorHexString.Text = newColors.TrailAuraColorHexString;
-        }
+        _autoSwitchPreview = false;
+        syncAuraCheckBox.IsChecked = false;
+        mainColorPicker.TrySetHexColor(newColors.MainColorHexString);
+        accentColorPicker.TrySetHexColor(newColors.AccentColorHexString);
+        jumpAuraColorPicker.TrySetHexColor(newColors.JumpAuraColorHexString);
+        trailAuraColorPicker.TrySetHexColor(newColors.TrailAuraColorHexString);
+        _autoSwitchPreview = true;
     }
     
     private async void SaveButtonOnClick(object? sender, RoutedEventArgs e)
@@ -404,6 +442,65 @@ public partial class ShadowColorAdjuster : Window
     {
         EnsurePreviewAssetsLoaded();
         PreviewImage.Source = RenderPreview(mainColorPicker.GetColor, accentColorPicker.GetColor);
+    }
+
+    private void ShowPreview(bool aura)
+    {
+        PreviewImage.IsVisible = !aura;
+        AuraPreviewImage.IsVisible = aura;
+        BodyPreviewButton.IsChecked = !aura;
+        AuraPreviewButton.IsChecked = aura;
+    }
+
+    private void AutoShowPreview(bool aura)
+    {
+        if (_autoSwitchPreview)
+        {
+            ShowPreview(aura);
+        }
+    }
+
+    private void GenerateAuraPreview()
+    {
+        if (!_auraPreviewAssetsLoaded)
+        {
+            using var baseBmp = LoadPreviewBitmap("ShadowAuraPreviewBase.png");
+            using var maskBmp = LoadPreviewBitmap("ShadowAuraPreviewMask.png");
+            _auraPreviewDpi = baseBmp.Dpi;
+            _auraPreviewBase = CopyToBuffer(baseBmp, out _auraPreviewWidth, out _auraPreviewHeight);
+            _auraPreviewLen = _auraPreviewWidth * 4 * _auraPreviewHeight;
+            _auraPreviewMask = CopyToBuffer(maskBmp, out _, out _);
+            _auraPreviewAssetsLoaded = true;
+        }
+
+        AuraPreviewImage.Source = RenderAuraPreview(jumpAuraColorPicker.GetColor, trailAuraColorPicker.GetColor);
+    }
+
+    private WriteableBitmap RenderAuraPreview(Color jumpColor, Color trailColor)
+    {
+        var output = new WriteableBitmap(new PixelSize(_auraPreviewWidth, _auraPreviewHeight), _auraPreviewDpi, PixelFormat.Bgra8888);
+        var buffer = new byte[_auraPreviewLen];
+        var baseImage = _auraPreviewBase!;
+        var mask = _auraPreviewMask!;
+
+        static byte Blend(int baseValue, int jump, int jumpColor, int trail, int trailColor)
+            => (byte)Math.Min(255, baseValue + jump * jumpColor / 255 + Math.Min(255, 2 * trail * trailColor / 255));
+
+        for (int i = 0; i < _auraPreviewLen; i += 4)
+        {
+            int jump = mask[i + 2];
+            int trail = mask[i + 1];
+            buffer[i]     = Blend(baseImage[i],     jump, jumpColor.B, trail, trailColor.B);
+            buffer[i + 1] = Blend(baseImage[i + 1], jump, jumpColor.G, trail, trailColor.G);
+            buffer[i + 2] = Blend(baseImage[i + 2], jump, jumpColor.R, trail, trailColor.R);
+            buffer[i + 3] = 255;
+        }
+
+        using (var fb = output.Lock())
+        {
+            Marshal.Copy(buffer, 0, fb.Address, _auraPreviewLen);
+        }
+        return output;
     }
 
     private void EnsurePreviewAssetsLoaded()
