@@ -9,6 +9,8 @@ public sealed class Configuration
     private const string DolphinUserFolderKey = "dolphin_user_folder";
     private const string SammModsFolderKey = "samm_mods_folder";
     private const string DolphinAuraNoticeShownKey = "dolphin_aura_notice_shown";
+    private const string SammLastModNameKey = "samm_last_mod_name";
+    private const string OverwriteLastVariantKey = "overwrite_last_variant";
 
     private static Configuration? instance;
 
@@ -21,6 +23,10 @@ public sealed class Configuration
     public string SammModsFolder { get; set; } = "";
 
     public bool DolphinAuraNoticeShown { get; set; }
+
+    public string SammLastModName { get; set; } = "";
+
+    public bool OverwriteLastVariant { get; set; }
 
     private Configuration()
     {
@@ -53,10 +59,14 @@ public sealed class Configuration
                 var key = line[..equals].Trim();
                 var rawValue = line[(equals + 1)..].Trim();
 
-                if (key == DolphinAuraNoticeShownKey)
+                switch (key)
                 {
-                    config.DolphinAuraNoticeShown = rawValue.StartsWith("true");
-                    continue;
+                    case DolphinAuraNoticeShownKey:
+                        config.DolphinAuraNoticeShown = rawValue.StartsWith("true");
+                        continue;
+                    case OverwriteLastVariantKey:
+                        config.OverwriteLastVariant = rawValue.StartsWith("true");
+                        continue;
                 }
 
                 var value = ParseTomlString(rawValue);
@@ -72,6 +82,9 @@ public sealed class Configuration
                         break;
                     case SammModsFolderKey:
                         config.SammModsFolder = value;
+                        break;
+                    case SammLastModNameKey:
+                        config.SammLastModName = value;
                         break;
                 }
             }
@@ -90,6 +103,8 @@ public sealed class Configuration
         builder.AppendLine($"{DolphinUserFolderKey} = {ToTomlString(DolphinUserFolder)}");
         builder.AppendLine($"{SammModsFolderKey} = {ToTomlString(SammModsFolder)}");
         builder.AppendLine($"{DolphinAuraNoticeShownKey} = {(DolphinAuraNoticeShown ? "true" : "false")}");
+        builder.AppendLine($"{SammLastModNameKey} = {ToTomlString(SammLastModName)}");
+        builder.AppendLine($"{OverwriteLastVariantKey} = {(OverwriteLastVariant ? "true" : "false")}");
         File.WriteAllText(FilePath, builder.ToString());
     }
 
@@ -98,6 +113,8 @@ public sealed class Configuration
         DolphinUserFolder = "";
         SammModsFolder = "";
         DolphinAuraNoticeShown = false;
+        SammLastModName = "";
+        OverwriteLastVariant = false;
         if (File.Exists(FilePath))
         {
             File.Delete(FilePath);

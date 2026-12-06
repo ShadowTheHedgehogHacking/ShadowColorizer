@@ -41,6 +41,7 @@
                 </StackPanel>
             </Grid>
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,10,10" Spacing="5">
+                <CheckBox Margin="0,0,5,0" Name="OverwriteLastVariantCheckBox">Overwrite Last Saved Variant</CheckBox>
                 <Button Name="ExportDolphinButton">Export for Dolphin</Button>
                 <Button Name="ExportRecompButton">Export for ShadowRecomp (SAMM)</Button>
             </StackPanel>

@@ -90,6 +90,12 @@ public partial class ShadowColorAdjuster : Window
         ExportRecompButton.Click += OnExportRecompButtonPressed;
         ExportDolphinMenuItem.Click += OnExportDolphinButtonPressed;
         ExportRecompMenuItem.Click += OnExportRecompButtonPressed;
+        OverwriteLastVariantCheckBox.IsChecked = Configuration.Instance.OverwriteLastVariant;
+        OverwriteLastVariantCheckBox.IsCheckedChanged += (sender, args) =>
+        {
+            Configuration.Instance.OverwriteLastVariant = OverwriteLastVariantCheckBox.IsChecked == true;
+            Configuration.Instance.Save();
+        };
     }
     
     private void SetupAuraSync()
@@ -144,10 +150,12 @@ public partial class ShadowColorAdjuster : Window
         var choice = await PromptDialogs.AskChoice(this, "Clear Prior Configuration",
             $"Forget the saved export folders?{Environment.NewLine}{Environment.NewLine}" +
             $"Dolphin User folder: {Describe(config.DolphinUserFolder)}{Environment.NewLine}" +
-            $"SAMM mods folder: {Describe(config.SammModsFolder)}",
+            $"SAMM mods folder: {Describe(config.SammModsFolder)}{Environment.NewLine}" +
+            $"Last saved variant: {Describe(config.SammLastModName)}",
             "Clear", "Cancel");
         if (choice == 0)
         {
+            OverwriteLastVariantCheckBox.IsChecked = false;
             config.Clear();
         }
     }
@@ -302,15 +310,26 @@ public partial class ShadowColorAdjuster : Window
             return;
         }
 
-        var enteredName = await PromptDialogs.AskText(this, "Export for ShadowRecomp", "Mod name:", DefaultModName);
-        if (enteredName == null)
+        var lastModName = Configuration.Instance.SammLastModName;
+        bool quickExport = OverwriteLastVariantCheckBox.IsChecked == true && !string.IsNullOrEmpty(lastModName);
+
+        string modName;
+        if (quickExport)
         {
-            return;
+            modName = lastModName;
+        }
+        else
+        {
+            var enteredName = await PromptDialogs.AskText(this, "Export for ShadowRecomp", "Mod name:", DefaultModName);
+            if (enteredName == null)
+            {
+                return;
+            }
+            modName = SanitizeModName(enteredName);
         }
 
-        var modName = SanitizeModName(enteredName);
         var modPath = Path.Combine(modsFolder, modName);
-        if (Directory.Exists(modPath))
+        if (!quickExport && Directory.Exists(modPath))
         {
             var choice = await PromptDialogs.AskChoice(this, "Mod Already Exists",
                 $"A mod folder named \"{modName}\" already exists in:{Environment.NewLine}{modsFolder}{Environment.NewLine}{Environment.NewLine}Overwrite it, or make a new mod?",
@@ -386,7 +405,13 @@ public partial class ShadowColorAdjuster : Window
             return;
         }
 
-        await MessageBoxManager.GetMessageBoxStandard("Export Complete", $"Mod exported to:{Environment.NewLine}{modPath}").ShowAsync();
+        Configuration.Instance.SammLastModName = modName;
+        Configuration.Instance.Save();
+
+        if (!quickExport)
+        {
+            await MessageBoxManager.GetMessageBoxStandard("Export Complete", $"Mod exported to:{Environment.NewLine}{modPath}").ShowAsync();
+        }
     }
 
     private static TextureDictionary BuildXboxTxd(params (string Name, WriteableBitmap Bitmap)[] textures)
