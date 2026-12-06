@@ -11,6 +11,6 @@
     <!-- Define a style for all Windows -->
     <Style Selector="Window">
         <Setter Property="Background" Value="#202020" />
-        <Setter Property="Icon" Value="/Assets/S-SX.ico" />
+        <Setter Property="Icon" Value="/Assets/ShadowColorizer.ico" />
     </Style>
 </Styles>
