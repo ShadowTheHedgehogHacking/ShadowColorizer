@@ -1,7 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -9,6 +10,9 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using MsBox.Avalonia;
+using RedwestTXD;
+using RedwestTXD.Pixels;
 using ShadowColorizer.Classes;
 using ColorPicker = ShadowColorizer.UserControls.ColorPicker;
 
@@ -18,6 +22,10 @@ public partial class ShadowColorAdjuster : Window
 {
     private ColorPicker mainColorPicker => GetColorPicker("MainColorPicker");
     private ColorPicker accentColorPicker => GetColorPicker("AccentColorPicker");
+    private ColorPicker jumpAuraColorPicker => GetColorPicker("JumpAuraColorPicker");
+    private ColorPicker trailAuraColorPicker => GetColorPicker("TrailAuraColorPicker");
+
+    private const string DefaultModName = "Colorized Shadow";
     
     private ColorPicker GetColorPicker(string pickerName)
     {
@@ -51,16 +59,17 @@ public partial class ShadowColorAdjuster : Window
         accentColorPicker.PickerLabel.Text = "Accent Color";
         accentColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
         accentColorPicker.ColorChanged += (sender, args) => { GeneratePreview(); };
+        jumpAuraColorPicker.PickerLabel.Text = "Jump Aura";
+        jumpAuraColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
+        trailAuraColorPicker.PickerLabel.Text = "Trail Aura";
+        trailAuraColorPicker.SetRGBColor(Color.FromRgb(222,0,0)); //0xDE0000
         GeneratePreview();
-        OpenButton.Click += OpenButtonOnClick;
-        SaveButton.Click += SaveButtonOnClick;
-        ExportButton.Click += OnExportButtonPressed;
-        OpenTextureFolderButton.Click += OpenTextureFolderButtonOnClick;
+        OpenMenuItem.Click += OpenButtonOnClick;
+        SaveMenuItem.Click += SaveButtonOnClick;
+        ExitMenuItem.Click += (sender, args) => { Close(); };
+        ExportDolphinButton.Click += OnExportDolphinButtonPressed;
+        ExportRecompButton.Click += OnExportRecompButtonPressed;
         CloseButton.Click += (sender, args) => { Close(); };
-        SetNewDolphinUserFolderButton.Click += async (sender, args) =>
-        {
-            await CommonUtils.OpenSetDolphinUserDialog(this);
-        };
     }
     
     private async void OpenButtonOnClick(object? sender, RoutedEventArgs e)
@@ -77,6 +86,14 @@ public partial class ShadowColorAdjuster : Window
         newColors.LoadSettings(filePath[0]);
         MainColorPicker.PickedColorHexString.Text = newColors.MainColorHexString;
         AccentColorPicker.PickedColorHexString.Text = newColors.AccentColorHexString;
+        if (newColors.JumpAuraColorHexString != null)
+        {
+            JumpAuraColorPicker.PickedColorHexString.Text = newColors.JumpAuraColorHexString;
+        }
+        if (newColors.TrailAuraColorHexString != null)
+        {
+            TrailAuraColorPicker.PickedColorHexString.Text = newColors.TrailAuraColorHexString;
+        }
     }
     
     private async void SaveButtonOnClick(object? sender, RoutedEventArgs e)
@@ -89,13 +106,71 @@ public partial class ShadowColorAdjuster : Window
         {
             return;
         }
-        var colorsToSave = new xShadowColorsFile();
-        colorsToSave.MainColorHexString = MainColorPicker.PickedColorHexString.Text;
-        colorsToSave.AccentColorHexString = AccentColorPicker.PickedColorHexString.Text;
-        colorsToSave.SaveSettings(saveFilePath);
+        CreateColorsFile().SaveSettings(saveFilePath);
     }
 
-    private async void OnExportButtonPressed(object? sender, RoutedEventArgs e)
+    private xShadowColorsFile CreateColorsFile()
+    {
+        var colors = new xShadowColorsFile();
+        colors.MainColorHexString = MainColorPicker.PickedColorHexString.Text;
+        colors.AccentColorHexString = AccentColorPicker.PickedColorHexString.Text;
+        colors.JumpAuraColorHexString = JumpAuraColorPicker.PickedColorHexString.Text;
+        colors.TrailAuraColorHexString = TrailAuraColorPicker.PickedColorHexString.Text;
+        return colors;
+    }
+
+    private sealed record ExportTextures(
+        WriteableBitmap PlayableMain,
+        WriteableBitmap PlayableEye,
+        WriteableBitmap EventMain,
+        WriteableBitmap EventAccent,
+        WriteableBitmap PlayableSuperMain,
+        WriteableBitmap EventSuperMain);
+
+    private static WriteableBitmap LoadReferenceBitmap(string name)
+    {
+        using var bitmap = new Bitmap(AssetLoader.Open(new Uri($"avares://ShadowColorizer/Assets/ShadowColorReferences/{name}")));
+        return bitmapToWriteable(bitmap);
+    }
+
+    private ExportTextures BuildExportTextures()
+    {
+        var base1Image = LoadReferenceBitmap("ShadowColorBase1.png");
+        var base2Image = LoadReferenceBitmap("ShadowColorBase2.png");
+        var base3Image = LoadReferenceBitmap("ShadowColorBase3.png");
+        var base4Image = LoadReferenceBitmap("ShadowColorBase4.png");
+        var base5Image = LoadReferenceBitmap("ShadowColorBase5.png");
+        var baseSuperImage = LoadReferenceBitmap("ShadowColorBaseSuper.png");
+
+        var mask1Image = LoadReferenceBitmap("ShadowColorMask1.png");
+        var mask2Image = LoadReferenceBitmap("ShadowColorMask2.png");
+        var mask3Image = LoadReferenceBitmap("ShadowColorMask3.png");
+        var mask4Image = LoadReferenceBitmap("ShadowColorMask4.png");
+        var mask5Image = LoadReferenceBitmap("ShadowColorMask5.png");
+        var mask6Image = LoadReferenceBitmap("ShadowColorMask6.png");
+        var maskSuperImage = LoadReferenceBitmap("ShadowColorMaskSuper.png");
+
+        var mainColor = mainColorPicker.GetColor;
+        var accentColor = accentColorPicker.GetColor;
+
+        var exportImage1 = ApplyColorMaskToBitmap(base1Image, mask1Image, accentColor, true);
+        exportImage1 = ApplyColorMaskToBitmap(exportImage1, mask3Image, mainColor, false);
+
+        var exportImage2 = ApplyColorMaskToBitmap(base2Image, mask2Image, accentColor, true);
+
+        var exportImage3 = ApplyColorMaskToBitmap(base3Image, mask4Image, mainColor, false);
+        exportImage3 = ApplyColorMaskToBitmap(exportImage3, mask5Image, accentColor, true);
+
+        var exportImage4 = ApplyColorMaskToBitmap(base4Image, null, accentColor, true);
+
+        var exportImage5 = ApplyColorMaskToBitmap(baseSuperImage, maskSuperImage, accentColor, true);
+
+        var exportImage6 = ApplyColorMaskToBitmap(base5Image, mask6Image, accentColor, true);
+
+        return new ExportTextures(exportImage1, exportImage2, exportImage3, exportImage4, exportImage5, exportImage6);
+    }
+
+    private async void OnExportDolphinButtonPressed(object? sender, RoutedEventArgs e)
     {
         string Image1Name = "tex1_128x128_6f6dc295fc576674_6.png";//Playable Shadow Main
         string Image2Name = "tex1_128x128_23470849ed473c96_9bcd3e8f93232964_8.png";//Playable Shadow Eye
@@ -104,82 +179,227 @@ public partial class ShadowColorAdjuster : Window
         string Image5Name = "tex1_128x128_ec9f785c3a033e72_ea84be987812412f_8.png";//Playable Super Shadow Main
         string Image6Name = "tex1_128x128_d690c7dc04b985c8_879d6817d5e22595_9.png";//Event Super Shadow Main
 
-        var base1Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorBase1.png"))));
-        var base2Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorBase2.png"))));
-        var base3Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorBase3.png"))));
-        var base4Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorBase4.png"))));
-        var base5Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorBase5.png"))));
-
-        var mask1Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask1.png"))));
-        var mask2Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask2.png"))));
-        var mask3Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask3.png"))));
-        var mask4Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask4.png"))));
-        var mask5Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask5.png"))));
-        var mask6Image = bitmapToWriteable(new Bitmap(AssetLoader.Open(new Uri("avares://ShadowColorizer/Assets/ShadowColorReferences/ShadowColorMask6.png"))));
-
-        // Image newImage = ApplyColorWithMask(true,  baseImage1, colorMask1, AccentColorPreview.BackColor);
-        // newImage = ApplyColorWithMask(false,  newImage, colorMask3, MainColorPreview.BackColor);
-        var exportImage1 = ApplyColorMaskToBitmap(base1Image, mask1Image, accentColorPicker.GetColor, true);
-        exportImage1 = ApplyColorMaskToBitmap(exportImage1, mask3Image, mainColorPicker.GetColor, false);
-
-        // Image newImage2 = ApplyColorWithMask(true,  baseImage2, colorMask2, AccentColorPreview.BackColor);
-        var exportImage2 = ApplyColorMaskToBitmap(base2Image, mask2Image, accentColorPicker.GetColor, true);
-
-        // Image newImage3 = ApplyColorWithMask(false,  baseImage3, colorMask4, MainColorPreview.BackColor);
-        // newImage3 = ApplyColorWithMask(true,  newImage3, colorMask5, AccentColorPreview.BackColor);
-        var exportImage3 = ApplyColorMaskToBitmap(base3Image, mask4Image, mainColorPicker.GetColor, false);
-        exportImage3 = ApplyColorMaskToBitmap(exportImage3, mask5Image, accentColorPicker.GetColor, true);
-
-        // Image newImage4 = ApplyColorWithMask(true,  baseImage4, null, AccentColorPreview.BackColor);
-        var exportImage4 = ApplyColorMaskToBitmap(base4Image, null, accentColorPicker.GetColor, true);
-
-        // Image newImage5 = ApplyColorWithMask(true,  baseImage1, colorMask1, AccentColorPreview.BackColor);
-        // newImage5 = ApplyColorWithMask(false,  newImage5, colorMask3, Color.Black);
-        var exportImage5 = ApplyColorMaskToBitmap(base1Image, mask1Image, accentColorPicker.GetColor, true);
-        exportImage5 = ApplyColorMaskToBitmap(exportImage5, mask3Image, Colors.Black, false);
-
-        // Image newImage6 = ApplyColorWithMask(true,  baseImage5, colorMask6, AccentColorPreview.BackColor);
-        var exportImage6 = ApplyColorMaskToBitmap(base5Image, mask6Image, accentColorPicker.GetColor, true);
-
-        if (CommonFilePaths.DolphinUserPath == "")
+        if (!Configuration.Instance.DolphinAuraNoticeShown)
         {
-            await CommonUtils.OpenSetDolphinUserDialog(this);
+            await MessageBoxManager.GetMessageBoxStandard("Export for Dolphin", "Note: The Jump/Trail Aura feature only works for Recomp").ShowAsync();
+            Configuration.Instance.DolphinAuraNoticeShown = true;
+            Configuration.Instance.Save();
         }
 
-        if (CommonFilePaths.DolphinUserPath == "")
+        var dolphinUserFolder = await GetRememberedFolder(
+            Configuration.Instance.DolphinUserFolder,
+            "Select Dolphin User Folder",
+            folder => Configuration.Instance.DolphinUserFolder = folder);
+        if (dolphinUserFolder == null)
         {
             return;
         }
 
-        var filePathToShadowTextures = Path.Combine(CommonFilePaths.CustomTexturesPath, "Shadow");
-        if (Directory.Exists(filePathToShadowTextures))
+        var shadowTexturesPath = CommonFilePaths.DolphinShadowTexturesPath(dolphinUserFolder);
+        try
         {
-            Directory.Delete(filePathToShadowTextures, true);
+            var textures = BuildExportTextures();
+            Directory.CreateDirectory(shadowTexturesPath);
+
+            SaveBitmapAsPng(textures.PlayableMain, Path.Combine(shadowTexturesPath, Image1Name));
+            SaveBitmapAsPng(textures.PlayableEye, Path.Combine(shadowTexturesPath, Image2Name));
+            SaveBitmapAsPng(textures.EventMain, Path.Combine(shadowTexturesPath, Image3Name));
+            SaveBitmapAsPng(textures.EventAccent, Path.Combine(shadowTexturesPath, Image4Name));
+            SaveBitmapAsPng(textures.PlayableSuperMain, Path.Combine(shadowTexturesPath, Image5Name));
+            SaveBitmapAsPng(textures.EventSuperMain, Path.Combine(shadowTexturesPath, Image6Name));
         }
-        Directory.CreateDirectory(filePathToShadowTextures);
-        
-        SaveBitmapAsPng(exportImage1,Path.Combine(filePathToShadowTextures, Image1Name));
-        SaveBitmapAsPng(exportImage2,Path.Combine(filePathToShadowTextures, Image2Name));
-        SaveBitmapAsPng(exportImage3,Path.Combine(filePathToShadowTextures, Image3Name));
-        SaveBitmapAsPng(exportImage4,Path.Combine(filePathToShadowTextures, Image4Name));
-        SaveBitmapAsPng(exportImage5,Path.Combine(filePathToShadowTextures, Image5Name));
-        SaveBitmapAsPng(exportImage6,Path.Combine(filePathToShadowTextures, Image6Name));
+        catch (Exception ex)
+        {
+            await MessageBoxManager.GetMessageBoxStandard("Export Failed", $"Could not export the Dolphin textures:{Environment.NewLine}{ex.Message}").ShowAsync();
+            return;
+        }
+
+        await MessageBoxManager.GetMessageBoxStandard("Export Complete", $"Textures exported to:{Environment.NewLine}{shadowTexturesPath}").ShowAsync();
     }
 
-    private void OpenTextureFolderButtonOnClick(object? sender, RoutedEventArgs e)
+    private async Task<string?> GetRememberedFolder(string remembered, string pickerTitle, Action<string> remember)
     {
-        if (Directory.Exists(CommonFilePaths.CustomTexturesPath))
+        if (!string.IsNullOrEmpty(remembered) && Directory.Exists(remembered))
         {
-            ProcessStartInfo psi = new ProcessStartInfo
+            return remembered;
+        }
+
+        var folder = await CommonUtils.SetFolderPath(pickerTitle, this);
+        if (string.IsNullOrEmpty(folder))
+        {
+            return null;
+        }
+
+        remember(folder);
+        Configuration.Instance.Save();
+        return folder;
+    }
+
+    private async void OnExportRecompButtonPressed(object? sender, RoutedEventArgs e)
+    {
+        var modsFolder = await GetRememberedFolder(
+            Configuration.Instance.SammModsFolder,
+            "Select ShadowRecomp (SAMM) Mods Folder",
+            folder => Configuration.Instance.SammModsFolder = folder);
+        if (modsFolder == null)
+        {
+            return;
+        }
+
+        var enteredName = await PromptDialogs.AskText(this, "Export for ShadowRecomp (SAMM)", "Mod name:", DefaultModName);
+        if (enteredName == null)
+        {
+            return;
+        }
+
+        var modName = SanitizeModName(enteredName);
+        var modPath = Path.Combine(modsFolder, modName);
+        if (Directory.Exists(modPath))
+        {
+            var choice = await PromptDialogs.AskChoice(this, "Mod Already Exists",
+                $"A mod folder named \"{modName}\" already exists in:{Environment.NewLine}{modsFolder}{Environment.NewLine}{Environment.NewLine}Overwrite it, or make a new mod?",
+                "Overwrite", "Make New Mod", "Cancel");
+            switch (choice)
             {
-                FileName = CommonFilePaths.GetExplorerPath,
-                Arguments = CommonFilePaths.CustomTexturesPath,
-                UseShellExecute = true
-            };
-            Process.Start(psi);
+                case 0:
+                    break;
+                case 1:
+                    modName = UniqueModName(modsFolder, modName);
+                    modPath = Path.Combine(modsFolder, modName);
+                    break;
+                default:
+                    return;
+            }
+        }
+
+        try
+        {
+            var textures = BuildExportTextures();
+
+            var characterTxd = BuildXboxTxd(
+                ("pl_bw04n", textures.PlayableMain),
+                ("pl_bw03n", textures.PlayableEye));
+            var eventTxd = BuildXboxTxd(
+                ("pl_bw01n", textures.EventMain),
+                ("pl_bw02n", textures.EventAccent));
+            var superShadowTxd = BuildXboxTxd(
+                ("pl_spsdw", textures.PlayableSuperMain),
+                ("pl_bw03n", textures.PlayableEye));
+
+            var texturesPath = Path.Combine(modPath, "textures");
+            Directory.CreateDirectory(texturesPath);
+            characterTxd.Save(Path.Combine(texturesPath, "CHARACTERSHADOW.TXD"));
+            eventTxd.Save(Path.Combine(texturesPath, "EVSHADOWTEXTURE.TXD"));
+            superShadowTxd.Save(Path.Combine(texturesPath, "SUPERSHADOW.TXD"));
+
+            var main = mainColorPicker.GetColor;
+            var accent = accentColorPicker.GetColor;
+            var jumpAura = jumpAuraColorPicker.GetColor;
+            var trailAura = trailAuraColorPicker.GetColor;
+
+            WriteIni(Path.Combine(modPath, "mod.ini"),
+                $"Name={modName}",
+                "Category=Textures",
+                "Author=ShadowColorizer",
+                "Version=1.0",
+                $"Description=Main #{ToHex(main)}, Accent #{ToHex(accent)}, Jump Aura #{ToHex(jumpAura)}, Trail Aura #{ToHex(trailAura)}",
+                $"ModID={ModIdFor(modName)}");
+
+            WriteIni(Path.Combine(modPath, "replace.ini"),
+                "[character/shadow.one]",
+                "SHADOW.TXD+=textures/CHARACTERSHADOW.TXD",
+                "",
+                "[character/supershadow.one]",
+                "SUPERSHADOW.TXD+=textures/SUPERSHADOW.TXD",
+                "",
+                "[event/*]",
+                "TEXTURE.TXD+=textures/EVSHADOWTEXTURE.TXD");
+
+            WriteIni(Path.Combine(modPath, "colors.ini"),
+                "[SpinTrail]",
+                $"Shadow={trailAura.R},{trailAura.G},{trailAura.B}",
+                "",
+                "[JumpBall]",
+                $"Shadow={jumpAura.R},{jumpAura.G},{jumpAura.B}");
+
+            CreateColorsFile().SaveSettings(Path.Combine(modPath, modName + ".xShadowColorsFile"));
+        }
+        catch (Exception ex)
+        {
+            await MessageBoxManager.GetMessageBoxStandard("Export Failed", $"Could not export the ShadowRecomp mod:{Environment.NewLine}{ex.Message}").ShowAsync();
+            return;
+        }
+
+        await MessageBoxManager.GetMessageBoxStandard("Export Complete", $"Mod exported to:{Environment.NewLine}{modPath}").ShowAsync();
+    }
+
+    private static TextureDictionary BuildXboxTxd(params (string Name, WriteableBitmap Bitmap)[] textures)
+    {
+        var txd = new TextureDictionary();
+        txd.ApplyPreset(GamePreset.ShadowXbox);
+        foreach (var (name, bitmap) in textures)
+        {
+            var texture = Texture.FromImage(TexturePlatform.Xbox, name, ToRgbaImage(bitmap), TextureFormat.Rgba8888);
+            texture.Filter = TextureFilterMode.Linear;
+            texture.AddressU = TextureAddressMode.Wrap;
+            texture.AddressV = TextureAddressMode.Wrap;
+            txd.Add(texture);
+        }
+        return txd;
+    }
+
+    private static RgbaImage ToRgbaImage(WriteableBitmap bitmap)
+    {
+        int width = bitmap.PixelSize.Width;
+        int height = bitmap.PixelSize.Height;
+        var pixels = new byte[width * height * 4];
+        using (var fb = bitmap.Lock())
+        {
+            for (int y = 0; y < height; y++)
+            {
+                Marshal.Copy(fb.Address + y * fb.RowBytes, pixels, y * width * 4, width * 4);
+            }
+        }
+
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        }
+        return new RgbaImage(width, height, pixels);
+    }
+
+    private static string ToHex(Color color) => $"{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static void WriteIni(string path, params string[] lines)
+    {
+        File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n");
+    }
+
+    private static string SanitizeModName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Where(c => !invalid.Contains(c)).ToArray()).Trim().TrimEnd('.');
+        return cleaned.Length == 0 ? DefaultModName : cleaned;
+    }
+
+    private static string UniqueModName(string modsFolder, string baseName)
+    {
+        for (int i = 2; ; i++)
+        {
+            var candidate = $"{baseName} {i}";
+            if (!Directory.Exists(Path.Combine(modsFolder, candidate)))
+            {
+                return candidate;
+            }
         }
     }
-    
+
+    private static string ModIdFor(string modName)
+    {
+        var id = new string(modName.Where(char.IsAsciiLetterOrDigit).ToArray());
+        return "shthr." + (id.Length == 0 ? "ColorizedShadow" : id);
+    }
+
     private void GeneratePreview()
     {
         EnsurePreviewAssetsLoaded();
@@ -264,18 +484,16 @@ public partial class ShadowColorAdjuster : Window
     
     public void SaveBitmapAsPng(WriteableBitmap bitmap, string filePath)
     {
-        // Ensure the file path is valid
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path must be specified.", nameof(filePath));
 
         using (var fileStream = new FileStream(filePath, FileMode.Create))
         {
-            // Use a PngEncoder to save the bitmap
             bitmap.Save(fileStream);
         }
     }
 
-    private WriteableBitmap ApplyColorMaskToBitmap(WriteableBitmap baseImage, WriteableBitmap maskImage, Color colorToApply, bool colorizeInsteadOfReplace)
+    private WriteableBitmap ApplyColorMaskToBitmap(WriteableBitmap baseImage, WriteableBitmap? maskImage, Color colorToApply, bool colorizeInsteadOfReplace)
     {
         var newImage  = bitmapToWriteable(baseImage);
 
@@ -307,9 +525,8 @@ public partial class ShadowColorAdjuster : Window
         return newImage;
     }
 
-    private WriteableBitmap bitmapToWriteable(Bitmap bitmap)
+    private static WriteableBitmap bitmapToWriteable(Bitmap bitmap)
     {
-        // Convert the Bitmap to WriteableBitmap
         var writeableBitmap = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi, PixelFormat.Bgra8888);
 
         using (var lockedBitmap = writeableBitmap.Lock())
@@ -317,7 +534,6 @@ public partial class ShadowColorAdjuster : Window
             bitmap.CopyPixels(new PixelRect(bitmap.PixelSize), lockedBitmap.Address, (lockedBitmap.RowBytes * lockedBitmap.Size.Height), lockedBitmap.RowBytes);
         }
 
-        // Set the WriteableBitmap to the Image control
         return writeableBitmap;
     }
     

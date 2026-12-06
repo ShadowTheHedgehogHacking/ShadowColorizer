@@ -1,149 +1,141 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Xml;
+using System.Text;
 
 namespace ShadowColorizer.Classes;
 
-public class Configuration
+public sealed class Configuration
 {
-    private static Configuration instance = null;
+    private const string DolphinUserFolderKey = "dolphin_user_folder";
+    private const string SammModsFolderKey = "samm_mods_folder";
+    private const string DolphinAuraNoticeShownKey = "dolphin_aura_notice_shown";
 
-    private XmlDocument configurationXml;
+    private static Configuration? instance;
 
-    public bool OnboardingCompleted;
-    public string DolphinBinLocation;
-    public string DolphinUserLocation;
-    public string RomLocation;
-    public string UiButtonDisplayAssetFolderName;
-    public int GlossAdjustmentIndex;
-    
-    public static readonly Dictionary<string, string> GlossAdjustmentOptions = new()
-    {
-        {"", "Original"},
-        {"ReducedGloss", "Reduced"},
-        {"RemovedGloss", "Removed"},
-    };
+    public static Configuration Instance => instance ??= Load();
+
+    public static string FilePath => Path.Combine(CommonFilePaths.AppStart, "config.toml");
+
+    public string DolphinUserFolder { get; set; } = "";
+
+    public string SammModsFolder { get; set; } = "";
+
+    public bool DolphinAuraNoticeShown { get; set; }
 
     private Configuration()
     {
-        configurationXml = null;
-        DolphinBinLocation = "";
-        DolphinUserLocation = "";
-        UiButtonDisplayAssetFolderName = "";
-        GlossAdjustmentIndex = 0;
     }
 
-    public static Configuration Instance
+    private static Configuration Load()
     {
-        get
+        var config = new Configuration();
+        if (!File.Exists(FilePath))
         {
-            if (instance == null)
-            {
-                instance = new Configuration();
-            }
-            return instance;
+            return config;
         }
+
+        try
+        {
+            foreach (var rawLine in File.ReadAllLines(FilePath))
+            {
+                var line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith('#'))
+                {
+                    continue;
+                }
+
+                int equals = line.IndexOf('=');
+                if (equals <= 0)
+                {
+                    continue;
+                }
+
+                var key = line[..equals].Trim();
+                var rawValue = line[(equals + 1)..].Trim();
+
+                if (key == DolphinAuraNoticeShownKey)
+                {
+                    config.DolphinAuraNoticeShown = rawValue.StartsWith("true");
+                    continue;
+                }
+
+                var value = ParseTomlString(rawValue);
+                if (value == null)
+                {
+                    continue;
+                }
+
+                switch (key)
+                {
+                    case DolphinUserFolderKey:
+                        config.DolphinUserFolder = value;
+                        break;
+                    case SammModsFolderKey:
+                        config.SammModsFolder = value;
+                        break;
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+
+        return config;
     }
 
-    /// <summary>
-    /// Load data from XML file to commands.
-    /// </summary>
-    public void LoadSettings()
+    public void Save()
     {
-        if (configurationXml == null)
-        {
-            configurationXml = new XmlDocument();
-            try
-            {
-                configurationXml.Load(CommonFilePaths.ConfigFileLocation);
-            }
-            catch(IOException e)
-            {
-                // Create the file if it does not exist.
-                SaveSettings();
-            }
-        }
-
-        foreach (XmlElement node in configurationXml.DocumentElement)
-        {
-            
-            if (node.Name == "DolphinBinLocation")
-            {
-                DolphinBinLocation = node.InnerText;
-            }
-            
-            if (node.Name == "DolphinUserLocation")
-            {
-                DolphinUserLocation = node.InnerText;
-            }
-
-            if (node.Name == "UiButtonDisplayAssetFolderName")
-            {
-                UiButtonDisplayAssetFolderName = node.InnerText;
-            }
-            
-            if (node.Name == "GlossAdjustment")
-            {
-                GlossAdjustmentIndex = int.Parse(node.InnerText);
-            }
-        }
+        var builder = new StringBuilder();
+        builder.AppendLine("# ShadowColorizer settings");
+        builder.AppendLine($"{DolphinUserFolderKey} = {ToTomlString(DolphinUserFolder)}");
+        builder.AppendLine($"{SammModsFolderKey} = {ToTomlString(SammModsFolder)}");
+        builder.AppendLine($"{DolphinAuraNoticeShownKey} = {(DolphinAuraNoticeShown ? "true" : "false")}");
+        File.WriteAllText(FilePath, builder.ToString());
     }
 
-    public void SaveSettings()
+    private static string ToTomlString(string value)
     {
-        configurationXml = new XmlDocument();
-
-        var mainNode = configurationXml.CreateElement("Settings");
-       
-        var xmlElementDolphinBinLocation = configurationXml.CreateElement("DolphinBinLocation");
-        xmlElementDolphinBinLocation.InnerText = DolphinBinLocation;
-        
-        var xmlElementDolphinUserLocation = configurationXml.CreateElement("DolphinUserLocation");
-        xmlElementDolphinUserLocation.InnerText = DolphinUserLocation;
-        
-        var xmlElementUiButtonDisplayIndex = configurationXml.CreateElement("UiButtonDisplayAssetFolderName");
-        xmlElementUiButtonDisplayIndex.InnerText = UiButtonDisplayAssetFolderName;
-        
-        var xmlElementGlossAdjustment = configurationXml.CreateElement("GlossAdjustment");
-        xmlElementGlossAdjustment.InnerText = GlossAdjustmentIndex.ToString();
-
-        configurationXml.AppendChild(mainNode);
-        mainNode.AppendChild(xmlElementDolphinBinLocation);
-        mainNode.AppendChild(xmlElementDolphinUserLocation);
-        mainNode.AppendChild(xmlElementUiButtonDisplayIndex);
-        mainNode.AppendChild(xmlElementGlossAdjustment);
-        
-        configurationXml.Save(CommonFilePaths.ConfigFileLocation);
+        var escaped = value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        return $"\"{escaped}\"";
     }
 
-    public void SetDolphinPathsForFlatpakAndPortable()
+    private static string? ParseTomlString(string text)
     {
-        if (OperatingSystem.IsWindows())
+        if (text.StartsWith('\''))
         {
-            DolphinBinLocation = Path.Combine(CommonFilePaths.AppStart, "Dolphin-x64");
-            DolphinUserLocation = Path.Combine(DolphinBinLocation, "User");
-        } 
-        else if (OperatingSystem.IsLinux())
-        {
-            DolphinBinLocation = "flatpak";
-            DolphinUserLocation = $"{Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)}/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/";
+            int end = text.IndexOf('\'', 1);
+            return end < 0 ? null : text[1..end];
         }
-        SaveSettings();
-    }
-    
-    public void SetDolphinPathsForNativeAndGlobal()
-    {
-        if (OperatingSystem.IsWindows())
+
+        if (!text.StartsWith('"'))
         {
-            DolphinBinLocation = "SET ME"; // There is no such thing as a Global Dolphin for Windows yet, so make it junk for the user to be prompted if they forget to set it
-            DolphinUserLocation = CommonUtils.SetWindowsUserGlobal();
-        } 
-        else if (OperatingSystem.IsLinux())
-        {
-            DolphinBinLocation = "/usr/bin";
-            DolphinUserLocation = $"{Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)}/.local/share/dolphin-emu/";
+            return null;
         }
-        SaveSettings();
+
+        var result = new StringBuilder();
+        for (int i = 1; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '"')
+            {
+                return result.ToString();
+            }
+
+            if (c == '\\' && i + 1 < text.Length)
+            {
+                char next = text[++i];
+                result.Append(next switch
+                {
+                    'n' => '\n',
+                    't' => '\t',
+                    _ => next,
+                });
+                continue;
+            }
+
+            result.Append(c);
+        }
+
+        return null;
     }
 }
