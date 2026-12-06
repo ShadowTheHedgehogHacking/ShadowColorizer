@@ -93,6 +93,17 @@ public sealed class Configuration
         File.WriteAllText(FilePath, builder.ToString());
     }
 
+    public void Clear()
+    {
+        DolphinUserFolder = "";
+        SammModsFolder = "";
+        DolphinAuraNoticeShown = false;
+        if (File.Exists(FilePath))
+        {
+            File.Delete(FilePath);
+        }
+    }
+
     private static string ToTomlString(string value)
     {
         var escaped = value.Replace("\\", "\\\\").Replace("\"", "\\\"");

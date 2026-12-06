@@ -26,6 +26,7 @@ public partial class ShadowColorAdjuster : Window
     private ColorPicker trailAuraColorPicker => GetColorPicker("TrailAuraColorPicker");
 
     private const string DefaultModName = "Colorized Shadow";
+    private const string RepoUrl = "https://github.com/ShadowTheHedgehogHacking/ShadowColorizer";
 
     private readonly CheckBox syncAuraCheckBox = new() { Content = "Sync Jump/Trail Aura", MinHeight = 0 };
     
@@ -83,6 +84,8 @@ public partial class ShadowColorAdjuster : Window
         _autoSwitchPreview = true;
         OpenMenuItem.Click += OpenButtonOnClick;
         SaveMenuItem.Click += SaveButtonOnClick;
+        ClearConfigMenuItem.Click += ClearConfigOnClick;
+        AboutMenuItem.Click += async (sender, args) => { await Launcher.LaunchUriAsync(new Uri(RepoUrl)); };
         ExitMenuItem.Click += (sender, args) => { Close(); };
         ExportDolphinButton.Click += OnExportDolphinButtonPressed;
         ExportRecompButton.Click += OnExportRecompButtonPressed;
@@ -134,6 +137,21 @@ public partial class ShadowColorAdjuster : Window
         _autoSwitchPreview = true;
     }
     
+    private async void ClearConfigOnClick(object? sender, RoutedEventArgs e)
+    {
+        var config = Configuration.Instance;
+        string Describe(string folder) => string.IsNullOrEmpty(folder) ? "(not set)" : folder;
+        var choice = await PromptDialogs.AskChoice(this, "Clear Prior Configuration",
+            $"Forget the saved export folders?{Environment.NewLine}{Environment.NewLine}" +
+            $"Dolphin User folder: {Describe(config.DolphinUserFolder)}{Environment.NewLine}" +
+            $"SAMM mods folder: {Describe(config.SammModsFolder)}",
+            "Clear", "Cancel");
+        if (choice == 0)
+        {
+            config.Clear();
+        }
+    }
+
     private async void SaveButtonOnClick(object? sender, RoutedEventArgs e)
     {
         var saveFilePath = await CommonUtils.SetSaveFilePath("Save Current Colors", new FilePickerFileType("xShadowColorsFile File")
@@ -284,7 +302,7 @@ public partial class ShadowColorAdjuster : Window
             return;
         }
 
-        var enteredName = await PromptDialogs.AskText(this, "Export for ShadowRecomp (SAMM)", "Mod name:", DefaultModName);
+        var enteredName = await PromptDialogs.AskText(this, "Export for ShadowRecomp", "Mod name:", DefaultModName);
         if (enteredName == null)
         {
             return;

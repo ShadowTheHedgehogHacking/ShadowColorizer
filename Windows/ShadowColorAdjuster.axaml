@@ -7,7 +7,7 @@
         d:DesignWidth="1120"
         Width="1120" SizeToContent="Height"
         x:Class="ShadowColorizer.Windows.ShadowColorAdjuster"
-        Title="Shadow Color Adjuster 2026.12.05"
+        Title="Shadow Colorizer 2.0"
         CanResize="False">
     <DockPanel>
         <Menu DockPanel.Dock="Top">
@@ -15,6 +15,9 @@
                 <MenuItem Header="_Open Saved Colors..." Name="OpenMenuItem"/>
                 <MenuItem Header="_Save Current Colors..." Name="SaveMenuItem"/>
                 <Separator/>
+                <MenuItem Header="_Clear Prior Configuration" Name="ClearConfigMenuItem"/>
+                <Separator/>
+                <MenuItem Header="_About" Name="AboutMenuItem"/>
                 <MenuItem Header="E_xit" Name="ExitMenuItem"/>
             </MenuItem>
         </Menu>
