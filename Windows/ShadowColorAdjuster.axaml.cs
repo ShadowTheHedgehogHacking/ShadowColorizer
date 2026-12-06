@@ -86,10 +86,10 @@ public partial class ShadowColorAdjuster : Window
         SaveMenuItem.Click += SaveButtonOnClick;
         ClearConfigMenuItem.Click += ClearConfigOnClick;
         AboutMenuItem.Click += async (sender, args) => { await Launcher.LaunchUriAsync(new Uri(RepoUrl)); };
-        ExitMenuItem.Click += (sender, args) => { Close(); };
         ExportDolphinButton.Click += OnExportDolphinButtonPressed;
         ExportRecompButton.Click += OnExportRecompButtonPressed;
-        CloseButton.Click += (sender, args) => { Close(); };
+        ExportDolphinMenuItem.Click += OnExportDolphinButtonPressed;
+        ExportRecompMenuItem.Click += OnExportRecompButtonPressed;
     }
     
     private void SetupAuraSync()
